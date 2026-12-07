@@ -12,7 +12,9 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' bypasses the browser's HTTP cache (GitHub Pages sends
+  // max-age=600), so a new version never precaches stale or mixed files.
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -26,7 +28,8 @@ self.addEventListener('fetch', (e) => {
     const cache = await caches.open(VERSION);
     const isNav = req.mode === 'navigate';
     const cached = await cache.match(isNav ? 'index.html' : req, { ignoreSearch: true });
-    const network = fetch(req).then((res) => {
+    // background refresh revalidates with the server instead of the HTTP cache
+    const network = fetch(req, { cache: 'no-cache' }).then((res) => {
       if (res.ok && res.type === 'basic') cache.put(isNav ? 'index.html' : req, res.clone());
       return res;
     }).catch(() => null);
